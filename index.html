@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>情绪安抚小工具</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:'PingFang SC','Microsoft YaHei',sans-serif}
+body{background:linear-gradient(135deg,#a8edea 0%,#fed6e3 100%);min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;position:relative}
+.container{background:white;border-radius:20px;box-shadow:0 20px 60px rgba(0,0,0,0.15);max-width:650px;width:100%;padding:40px;position:relative;transition:filter .5s ease,opacity .5s ease}
+.container.blurred{filter:blur(8px);opacity:.6;pointer-events:none}
+.soothing-image{width:100%;height:180px;border-radius:15px;margin-bottom:25px;overflow:hidden}
+.soothing-image img{width:100%;height:100%;object-fit:cover}
+.progress-bar{width:100%;height:6px;background:#e0e0e0;border-radius:3px;margin-bottom:25px;overflow:hidden}
+.progress-fill{height:100%;background:linear-gradient(90deg,#a8edea,#fed6e3);width:0%;transition:width .5s ease;border-radius:3px}
+.step-indicator{display:flex;justify-content:space-between;margin-bottom:25px}
+.step{width:30px;height:30px;border-radius:50%;background:#e0e0e0;display:flex;align-items:center;justify-content:center;font-weight:700;color:#999;transition:all .3s ease}
+.step.active{background:linear-gradient(135deg,#a8edea,#fed6e3);color:#666;transform:scale(1.1);box-shadow:0 4px 15px rgba(168,237,234,0.5)}
+.step.completed{background:#87ceeb;color:white}
+h1{color:#444;margin-bottom:18px;font-size:24px}
+.question{font-size:17px;color:#555;margin-bottom:18px;line-height:1.7}
+textarea{width:100%;min-height:110px;padding:15px;border:2px solid #f0f0f0;border-radius:12px;font-size:16px;resize:vertical;transition:all .3s ease;margin-bottom:18px;background:#fafafa}
+textarea:focus{outline:0;border-color:#a8edea;background:white;box-shadow:0 0 0 4px rgba(168,237,234,0.2)}
+.error-message{background:#fef2f2;border-left:4px solid #f87171;color:#dc2626;padding:12px 16px;border-radius:8px;margin-bottom:15px;display:none;font-size:14px}
+.btn-group{display:flex;gap:10px}
+button{flex:1;padding:14px 28px;border:none;border-radius:12px;font-size:16px;font-weight:600;cursor:pointer;transition:all .3s ease}
+button:disabled{opacity:.5;cursor:not-allowed;transform:none!important}
+.btn-primary{background:linear-gradient(135deg,#a8edea,#fed6e3);color:#444}
+.btn-primary:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 10px 25px rgba(168,237,234,0.4)}
+.btn-secondary{background:#f3f4f6;color:#666}
+.btn-secondary:hover:not(:disabled){background:#e5e7eb}
+.btn-reset{background:#fef3c7;color:#b45309}
+.btn-reset:hover:not(:disabled){background:#fde68a}
+.modal-overlay{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.1);display:none;align-items:center;justify-content:center;z-index:1000;padding:20px}
+.modal-overlay.active{display:flex;animation:fadeIn .4s ease}
+.modal-overlay.closing{animation:fadeOut .3s ease forwards}
+.comfort-bubble{background:linear-gradient(135deg,#fffef0 0%,#fff9e6 100%);padding:40px 50px;border-radius:30px;max-width:550px;width:100%;position:relative;box-shadow:0 25px 80px rgba(0,0,0,0.15),0 10px 30px rgba(0,0,0,0.1),inset 0 2px 10px rgba(255,255,255,0.8);transform:scale(0.8);opacity:0;transition:all .4s cubic-bezier(0.68,-0.55,0.265,1.55)}
+.modal-overlay.active .comfort-bubble{transform:scale(1);opacity:1}
+.comfort-bubble::before{content:'';position:absolute;bottom:-25px;left:50%;transform:translateX(-50%);border-left:25px solid transparent;border-right:25px solid transparent;border-top:30px solid #fffef0;filter:drop-shadow(0 10px 15px rgba(0,0,0,0.1))}
+.comfort-text{font-family:monospace;font-size:28px;line-height:1.6;color:#3a2f23;text-align:center;margin-bottom:25px}
+.timer-display{font-family:monospace;font-size:22px;color:#6b5a48;text-align:center}
+.decoration-heart{position:absolute;font-size:24px;opacity:.6}
+.decoration-heart:nth-child(1){top:20px;right:30px}
+.decoration-heart:nth-child(2){bottom:40px;left:25px}
+.decoration-heart:nth-child(3){top:50%;right:20px}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes fadeOut{from{opacity:1}to{opacity:0}}
+@media (max-width:520px){
+.container{padding:25px}
+.soothing-image{height:140px}
+h1{font-size:20px}
+.question{font-size:15px}
+.comfort-bubble{padding:30px 25px}
+.comfort-text{font-size:24px}
+.timer-display{font-size:20px}
+}
+</style>
+</head>
+<body>
+
+<div class="container" id="mainContainer">
+<div class="soothing-image">
+<img id="soothingImg" src="https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=800&q=80" alt="小姑娘">
+</div>
+
+<div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+<div class="step-indicator">
+<div class="step active" id="step1">1</div>
+<div class="step" id="step2">2</div>
+<div class="step" id="step3">3</div>
+<div class="step" id="step4">4</div>
+<div class="step" id="step5">5</div>
+<div class="step" id="step6">6</div>
+</div>
+
+<h1 id="title">情绪安抚小工具</h1>
+<div class="question" id="question">欢迎！我是你的情绪陪伴者。让我们通过6个简单的步骤，一起平复心情。准备好了吗？</div>
+<div class="error-message" id="errorMessage">请输入一些有意义的内容哦，这样我才能更好地陪伴你 ❤️</div>
+<textarea id="userInput" placeholder="在这里写下你的真实想法..."></textarea>
+
+<div class="btn-group">
+<button class="btn-secondary" id="prevBtn" style="display:none">上一步</button>
+<button class="btn-primary" id="nextBtn">开始</button>
+<button class="btn-reset" id="resetBtn" style="display:none">重新开始</button>
+</div>
+</div>
+
+<div class="modal-overlay" id="comfortModal">
+<div class="comfort-bubble">
+<span class="decoration-heart">✿</span>
+<span class="decoration-heart">❀</span>
+<span class="decoration-heart">✽</span>
+<div class="comfort-text" id="comfortText"></div>
+<div class="timer-display" id="timerDisplay"></div>
+</div>
+</div>
+
+<script>
+let currentStep=0;
+let timer=null;
+let countdown=null;
+
+const soothingImages=[
+'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=800&q=80',
+'https://images.unsplash.com/photo-1518173946687-a4c036bc3c9b?w=800&q=80',
+'https://images.unsplash.com/photo-1470071459604-3bec3a7fe05?w=800&q=80',
+'https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=800&q=80',
+'https://images.unsplash.com/photo-1501854140801-50d01698950b?w=800&q=80',
+'https://images.unsplash.com/photo-1469474968028-56623f02e42e?w=800&q=80'
+];
+
+const steps=[
+{title:"第一步：识别情绪",question:"现在，你感受到的是什么情绪呢？（比如：难过、愤怒、焦虑、委屈...）",comfort:i=>`谢谢你告诉我这些。能识别出"${i}"，已经是很好的开始了。每一种情绪都有它存在的意义，不要害怕它。`},
+{title:"第二步：接纳情绪",question:"试着对自己说：'我允许自己有这样的感受'。说完后，你感觉怎么样？",comfort:i=>"很棒！接纳情绪不是认输，而是给内心一个喘息的空间。就像下雨了，我们不需要阻止它，只需要撑把伞。"},
+{title:"第三步：寻找原因",question:"是什么事情让你产生了这样的情绪？试着简单描述一下。",comfort:i=>`我明白了。遇到这样的事，会有情绪是很正常的。你不需要强迫自己"想开点"，我们可以一起面对。`},
+{title:"第四步：正面肯定",question:"尽管遇到了困难，但你一直在坚持。你觉得自己做得好的地方是什么？",comfort:i=>`你看，你做得多好！每个人都有脆弱的时候，但这并不影响你的光芒。`},
+{title:"第五步：小步行动",question:"如果现在做一件小事能让你感觉好一点，你想做什么？（比如：深呼吸、喝杯水、听首歌...）",comfort:i=>`这个主意太棒了！去做一点让自己开心的小事吧，哪怕只有5分钟。照顾好自己，永远是最重要的事。`},
+{title:"第六步：总结鼓励",question:"走到这里，你想对刚才的自己说些什么？",comfort:i=>`亲爱的，你真的很棒！记住，情绪就像天气，会来也会走。你不是一个人，我会一直陪着你。`}
+];
+
+const mainContainer=document.getElementById('mainContainer');
+const soothingImg=document.getElementById('soothingImg');
+const progressFill=document.getElementById('progressFill');
+const title=document.getElementById('title');
+const question=document.getElementById('question');
+const errorMessage=document.getElementById('errorMessage');
+const userInput=document.getElementById('userInput');
+const nextBtn=document.getElementById('nextBtn');
+const prevBtn=document.getElementById('prevBtn');
+const resetBtn=document.getElementById('resetBtn');
+const comfortModal=document.getElementById('comfortModal');
+const comfortText=document.getElementById('comfortText');
+const timerDisplay=document.getElementById('timerDisplay');
+
+function updateImage(){soothingImg.src=soothingImages[currentStep%soothingImages.length]}
+function validateInput(i){if(!i||i.trim().length<2)return!1;const r=[/^[.,!?;:'"。，！？；：''""\s]+$/,/^(.)\1+$/,/^[a-zA-Z]{1,2}$/,/^[0-9]+$/,/^[啊嗯哦哈唉哎]{1,3}$/];return!r.some(r=>r.test(i.trim()))}
+function updateProgress(){const i=(currentStep/steps.length)*100;progressFill.style.width=i+'%';for(let r=1;r<=6;r++){const e=document.getElementById('step'+r);e.classList.remove('active','completed');r<currentStep+1?e.classList.add('completed'):r===currentStep+1&&e.classList.add('active')}}
+function setButtonsDisabled(i){nextBtn.disabled=i;prevBtn.disabled=i;resetBtn.disabled=i}
+
+function showModal(i){comfortText.textContent=i;mainContainer.classList.add('blurred');comfortModal.classList.add('active');comfortModal.classList.remove('closing');let r=10;timerDisplay.textContent=`${r}秒后继续...`;countdown=setInterval(()=>{r--;timerDisplay.textContent=`${r}秒后继续...`;r<=0&&clearInterval(countdown)},1000);timer=setTimeout(()=>{clearInterval(countdown);closeModal()},10000)}
+
+function closeModal(){comfortModal.classList.add('closing');setTimeout(()=>{comfortModal.classList.remove('active','closing');mainContainer.classList.remove('blurred');currentStep++;showStep()},300)}
+
+function showStep(){clearTimeout(timer);clearInterval(countdown);errorMessage.style.display='none';if(currentStep<steps.length){const i=steps[currentStep];title.textContent=i.title;question.textContent=i.question;userInput.value='';userInput.style.display='block';nextBtn.textContent=currentStep===steps.length-1?'完成':'下一步';prevBtn.style.display=currentStep>0?'inline-block':'none';resetBtn.style.display='none';setButtonsDisabled(!1);updateImage();updateProgress()}else{title.textContent="恭喜你完成了！";question.textContent="希望这个过程让你感觉好一些了。记住，你随时可以回来。";userInput.style.display='none';nextBtn.style.display='none';prevBtn.style.display='none';resetBtn.style.display='inline-block';progressFill.style.width='100%';setButtonsDisabled(!1);updateProgress()}}
+
+nextBtn.addEventListener('click',()=>{if(currentStep<steps.length){const i=userInput.value.trim();if(!validateInput(i)){errorMessage.style.display='block';return}errorMessage.style.display='none';setButtonsDisabled(!0);showModal(steps[currentStep].comfort(i))}});
+
+prevBtn.addEventListener('click',()=>{if(currentStep>0){currentStep--;showStep()}});
+resetBtn.addEventListener('click',()=>{currentStep=0;nextBtn.style.display='inline-block';showStep()});
+showStep();
+</script>
+</body>
+</html>
